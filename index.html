@@ -974,17 +974,23 @@
     .drawer-header p { margin: 2px 0 0; font-size: 11px; color: #99f6e4; }
 
     .btn-close-drawer {
-      background: rgba(255, 255, 255, 0.16);
-      border: none;
-      color: #fff;
-      width: 30px;
-      height: 30px;
-      border-radius: 8px;
-      cursor: pointer;
-      font-size: 18px;
-      line-height: 1;
-    }
-    .btn-close-drawer:hover { background: rgba(255, 255, 255, 0.28); }
+  background: rgba(255, 255, 255, 0.16);
+  border: none;
+  color: #fff;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background 0.15s ease;
+}
+.btn-close-drawer:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
 
     .drawer-body {
       padding: 14px 18px;
@@ -1165,13 +1171,6 @@
           <line x1="3" y1="18" x2="21" y2="18"></line>
         </svg>
       </button>
-      <div class="brand-icon">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5eead4" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"></polygon>
-          <line x1="8" y1="2" x2="8" y2="18"></line>
-          <line x1="16" y1="6" x2="16" y2="22"></line>
-        </svg>
-      </div>
       </div>
     </div>
     <div class="header-actions">
@@ -1282,7 +1281,7 @@
           <button class="seg-btn" id="btn-layer-kab" onclick="setPolygonMode('kabupaten')">Batas Kabupaten</button>
         </div>
         <div class="divider-v"></div>
-        <button class="chip-toggle on" id="toggle-kab-outline" onclick="toggleKabOutline()" title="Tampilkan garis batas Kabupaten/Kota secara permanen">
+        <button class="chip-toggle" id="toggle-kab-outline" onclick="toggleKabOutline()" title="Tampilkan garis batas Kabupaten/Kota secara permanen">
           <span class="chip-dot" style="background:#0f172a;"></span>
           Garis Batas Kab.
         </button>
@@ -1290,7 +1289,7 @@
           <span class="chip-dot" style="background:#f43f5e;"></span>
           Titik Mapping
         </button>
-        <button class="chip-toggle" id="toggle-kab-labels" onclick="toggleKabLabels()" title="Tampilkan label nama Kabupaten di peta">
+        <button class="chip-toggle on" id="toggle-kab-labels" onclick="toggleKabLabels()" title="Tampilkan label nama Kabupaten di peta">
           <span class="chip-dot" style="background:#0284c7;"></span>
           Label Kab.
         </button>
@@ -1309,9 +1308,13 @@
     <div class="drawer-header">
       <div>
         <h3>Input Lahan Mitra Baru (CPD)</h3>
-        <p>Terhubung langsung ke Spreadsheet Eksisting</p>
       </div>
-      <button type="button" class="btn-close-drawer" onclick="tutupFormMitra()">&times;</button>
+      <button type="button" class="btn-close-drawer" onclick="tutupFormMitra()" title="Tutup panel">
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <line x1="18" y1="6" x2="6" y2="18"></line>
+    <line x1="6" y1="6" x2="18" y2="18"></line>
+  </svg>
+</button>
     </div>
 
     <form id="formLahanMitra" class="drawer-body" onsubmit="simpanLahanMitra(event)">
@@ -1430,7 +1433,7 @@
     });
 
     esriSat.addTo(map);
-    let activeBasemap = 'light';
+    let activeBasemap = 'sat';
 
     L.control.layers({
       "Peta Terang (Carto Positron)": cartoLight,
@@ -1455,9 +1458,9 @@
     let markerRefs = {};
     let selectedPointNo = null;
     let currentPolyMode = 'kecamatan';
-    let showKabOutline = true;
+    let showKabOutline = false;
     let showMarkers = true;
-    let showKabLabels = false;
+    let showKabLabels = true;
 
     // High-Contrast Cool Teal-Cyan-Cobalt Choropleth Palette (complementary to Coral-Red markers)
     function getPolyColor(count) {
