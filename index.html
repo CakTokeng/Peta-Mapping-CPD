@@ -1765,6 +1765,7 @@ transform-origin: bottom right; /* sesuaikan dengan sudut posisi legenda di peta
           <div class="area-lightbox-sub" id="lbAreaSub"></div>
         </div>
         <div class="area-lightbox-actions">
+          <a id="lbAreaDriveLink" class="area-lb-btn-drive" href="#" target="_blank" rel="noopener">Buka Asli di Drive &#8599;</a>
           <button type="button" class="area-lb-btn-close" onclick="tutupLightboxArea()" title="Tutup (Esc)" aria-label="Tutup">&times;</button>
         </div>
       </div>
@@ -1828,7 +1829,7 @@ transform-origin: bottom right; /* sesuaikan dengan sudut posisi legenda di peta
         </div>
         <div class="f-group">
           <label for="inProvinsi">Provinsi (Auto-deteksi)</label>
-          <input type="text" id="inProvinsi" readonly placeholder="Otomatis dari koordinat" />
+          <input type="text" id="inProvinsi" placeholder="Otomatis / isi manual" />
         </div>
       </div>
 
@@ -1862,17 +1863,17 @@ transform-origin: bottom right; /* sesuaikan dengan sudut posisi legenda di peta
       <div class="f-row">
         <div class="f-group">
           <label for="inLat">Latitude *</label>
-          <input type="number" step="any" id="inLat" class="mono-input" required placeholder="-6.893113" onchange="updatePreviewMarker()" />
+          <input type="number" step="any" id="inLat" class="mono-input" required placeholder="-6.893113" oninput="updatePreviewMarker()" onchange="updatePreviewMarker()" />
         </div>
         <div class="f-group">
           <label for="inLon">Longitude *</label>
-          <input type="number" step="any" id="inLon" class="mono-input" required placeholder="108.275308" onchange="updatePreviewMarker()" />
+          <input type="number" step="any" id="inLon" class="mono-input" required placeholder="108.275308" oninput="updatePreviewMarker()" onchange="updatePreviewMarker()" />
         </div>
       </div>
 
       <div class="f-group">
         <label for="inGambaranArea">Link Gambar Batas Area Lahan (Opsional)</label>
-        <input type="url" id="inGambaranArea" placeholder="Tempel link Google Drive / URL gambar batas lahan..." />
+        <input type="text" id="inGambaranArea" placeholder="Tempel link Google Drive / ID file gambar batas lahan..." />
       </div>
 
       <input type="hidden" id="inKodeKk" />
@@ -3348,7 +3349,7 @@ transform-origin: bottom right; /* sesuaikan dengan sudut posisi legenda di peta
     function resolveAreaImageInfo(kodeLahan, rawAreaUrl = '') {
       const cleanRaw = String(rawAreaUrl || '').trim();
       if (cleanRaw) {
-        const idMatch = cleanRaw.match(/\/d\/([a-zA-Z0-9_-]{15,})/) || cleanRaw.match(/[?&]id=([a-zA-Z0-9_-]{15,})/);
+        const idMatch = cleanRaw.match(/\/d\/([a-zA-Z0-9_-]{15,})/) || cleanRaw.match(/[?&]id=([a-zA-Z0-9_-]{15,})/) || cleanRaw.match(/^([a-zA-Z0-9_-]{20,})$/);
         if (idMatch) {
           const fid = idMatch[1];
           return {
@@ -3383,6 +3384,7 @@ transform-origin: bottom right; /* sesuaikan dengan sudut posisi legenda di peta
       document.getElementById('lbAreaTitle').textContent = `#${pt.no} ${pt.nama_mitra} — Kec. ${pt.kecamatan}, ${pt.kabupaten}`;
       document.getElementById('lbAreaSub').textContent = `${pt.kode_lahan}${pt.gambaran_area_file ? ' (' + pt.gambaran_area_file + ')' : ''}`;
       document.getElementById('lbAreaImg').src = pt.gambaran_area_hd || pt.gambaran_area;
+      document.getElementById('lbAreaDriveLink').href = pt.gambaran_area_view || pt.gambaran_area;
       document.getElementById('areaLightboxModal').classList.add('open');
     }
 
@@ -3906,6 +3908,7 @@ transform-origin: bottom right; /* sesuaikan dengan sudut posisi legenda di peta
               <div class="pop-area-hdr">
                 <span>&#128506; Batas Area Lahan</span>
                 <div class="pop-area-links">
+                  <a class="pop-area-drive-link" href="${pt.gambaran_area_view || pt.gambaran_area}" target="_blank" rel="noopener" title="Buka file gambar di Google Drive">Drive &#8599;</a>
                   <button type="button" class="pop-area-zoom-btn" onclick="bukaLightboxArea(${pt.no})" title="Perbesar gambar batas lahan">&#128269; Perbesar</button>
                 </div>
               </div>
@@ -4106,6 +4109,7 @@ transform-origin: bottom right; /* sesuaikan dengan sudut posisi legenda di peta
     const LS_EXTRA_POINTS_KEY = 'cpd_extra_points_backup_v1';
     let isPickMode = false;
     let previewMarker = null;
+    let previewPolygonLayer = null;
     let pendingDeleteResolve = null;
 
     function mintaKonfirmasiHapus(target) {
@@ -4176,6 +4180,10 @@ transform-origin: bottom right; /* sesuaikan dengan sudut posisi legenda di peta
         map.removeLayer(previewMarker);
         previewMarker = null;
       }
+      if (previewPolygonLayer) {
+        map.removeLayer(previewPolygonLayer);
+        previewPolygonLayer = null;
+      }
     }
 
     function aktifkanModeKlikPeta() {
@@ -4220,9 +4228,9 @@ transform-origin: bottom right; /* sesuaikan dengan sudut posisi legenda di peta
     function updatePreviewMarker() {
       const lat = parseFloat(document.getElementById('inLat').value);
       const lon = parseFloat(document.getElementById('inLon').value);
-      const rawAreaInput = (document.getElementById('inGambaranArea')?.value || '').trim();
-      const areaInfo = resolveAreaImageInfo(kodeLahan, rawAreaInput);
-      if (!isNaN(lat) && !isNaN(lon)) setKoordinatForm(lat, lon, true);
+      if (!isNaN(lat) && !isNaN(lon) && lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180) {
+        setKoordinatForm(lat, lon, true);
+      }
     }
 
     function parseKoordinatCepat(text) {
@@ -4253,24 +4261,63 @@ transform-origin: bottom right; /* sesuaikan dengan sudut posisi legenda di peta
       reader.onload = function(e) {
         try {
           const geo = JSON.parse(e.target.result);
-          const feat = geo.type === 'FeatureCollection' ? geo.features[0] : geo;
-          if (!feat || !feat.geometry) return alert('Format GeoJSON tidak valid.');
+          let feat = null;
+          if (geo.type === 'FeatureCollection' && Array.isArray(geo.features) && geo.features.length > 0) {
+            feat = geo.features[0];
+          } else if (geo.type === 'Feature') {
+            feat = geo;
+          } else if (geo.type === 'GeometryCollection' && Array.isArray(geo.geometries) && geo.geometries.length > 0) {
+            feat = { type: 'Feature', geometry: geo.geometries[0], properties: {} };
+          } else if (geo.type && geo.coordinates) {
+            feat = { type: 'Feature', geometry: geo, properties: {} };
+          }
+          if (!feat || !feat.geometry) return alert('Format GeoJSON tidak valid atau tidak memiliki geometri.');
           const g = feat.geometry;
           const p = feat.properties || {};
+
+          if (previewPolygonLayer) {
+            map.removeLayer(previewPolygonLayer);
+            previewPolygonLayer = null;
+          }
 
           if (g.type === 'Point') {
             setKoordinatForm(g.coordinates[1], g.coordinates[0], true);
           } else if (g.type === 'Polygon' || g.type === 'MultiPolygon') {
-            const ring = g.type === 'Polygon' ? g.coordinates[0] : g.coordinates[0][0];
+            const rawRing = g.type === 'Polygon' ? g.coordinates[0] : g.coordinates[0][0];
+            const isClosed = rawRing.length > 1 &&
+              rawRing[0][0] === rawRing[rawRing.length - 1][0] &&
+              rawRing[0][1] === rawRing[rawRing.length - 1][1];
+            const ring = isClosed ? rawRing.slice(0, -1) : rawRing;
             const sum = ring.reduce((a, c) => [a[0] + c[0], a[1] + c[1]], [0, 0]);
-            setKoordinatForm(sum[1] / ring.length, sum[0] / ring.length, true);
+            setKoordinatForm(sum[1] / ring.length, sum[0] / ring.length, false);
+
+            previewPolygonLayer = L.geoJSON(feat, {
+              style: { color: '#facc15', weight: 3, fillColor: '#38bdf8', fillOpacity: 0.25, dashArray: '6,4' }
+            }).addTo(map);
+            if (previewPolygonLayer.getBounds().isValid()) {
+              map.fitBounds(previewPolygonLayer.getBounds(), { padding: [60, 60], maxZoom: 16 });
+            }
+          } else {
+            return alert('Tipe geometri GeoJSON "' + g.type + '" belum didukung. Gunakan Point atau Polygon.');
           }
-          if (p.Nama_Mitra || p.nama_mitra || p.nama) {
-            document.getElementById('inNamaMitra').value = p.Nama_Mitra || p.nama_mitra || p.nama;
+
+          const mitraFromGeo = p.Nama_Mitra || p.nama_mitra || p.nama || p.Name || p.name || p.MITRA || p.mitra;
+          if (mitraFromGeo) {
+            document.getElementById('inNamaMitra').value = String(mitraFromGeo).trim();
             updateAutoKode();
+          }
+          const kodeFromGeo = p.Kode_Lahan || p.kode_lahan;
+          if (kodeFromGeo) {
+            document.getElementById('inKodeLahan').value = String(kodeFromGeo).trim();
+          }
+          const rpicFromGeo = p.RPIC || p.rpic;
+          if (rpicFromGeo) {
+            document.getElementById('inRpic').value = String(rpicFromGeo).trim();
           }
         } catch (err) {
           alert('Gagal membaca GeoJSON: ' + err.message);
+        } finally {
+          event.target.value = '';
         }
       };
       reader.readAsText(file);
@@ -4309,6 +4356,8 @@ transform-origin: bottom right; /* sesuaikan dengan sudut posisi legenda di peta
           return;
         }
       }
+      document.getElementById('inKodeKk').value = '';
+      document.getElementById('inKodeKec').value = '';
     }
 
     function updateAutoKode() {
@@ -4361,64 +4410,73 @@ transform-origin: bottom right; /* sesuaikan dengan sudut posisi legenda di peta
       const btn = document.getElementById('btnSubmitMitra');
       const fb = document.getElementById('saveFeedback');
 
-      const rpic = document.getElementById('inRpic').value.trim() || 'Ammil Nur';
-      const kabupaten = document.getElementById('inKabupaten').value.trim();
-      const kecamatan = document.getElementById('inKecamatan').value.trim();
-      const namaMitra = document.getElementById('inNamaMitra').value.trim();
-      const field = document.getElementById('inField').value.trim();
-      const kodeLahan = document.getElementById('inKodeLahan').value.trim();
-      const lat = parseFloat(document.getElementById('inLat').value);
-      const lon = parseFloat(document.getElementById('inLon').value);
-
-      let prov = document.getElementById('inProvinsi').value.trim();
-      let kodeKk = document.getElementById('inKodeKk').value.trim();
-      let kodeKec = document.getElementById('inKodeKec').value.trim();
-
-      if (!kodeKec && typeof GEOJSON_KEC !== 'undefined') {
-        const matchFeat = GEOJSON_KEC.features.find(f =>
-          f.properties.kab_kota.toLowerCase() === kabupaten.toLowerCase() &&
-          f.properties.kecamatan.toLowerCase() === kecamatan.toLowerCase()
-        ) || GEOJSON_KEC.features.find(f => pointInGeom([lon, lat], f.geometry));
-        if (matchFeat) {
-          prov = matchFeat.properties.provinsi;
-          kodeKk = matchFeat.properties.kode_kk;
-          kodeKec = matchFeat.properties.kode_kec;
-        }
-      }
-
-      const nextNo = POINTS_DATA.length + 1;
-      const mapsUrl = `https://www.google.com/maps?q=${lat.toFixed(6)},${lon.toFixed(6)}`;
-      const titikKoordinat = `${lat.toFixed(6)}, ${lon.toFixed(6)}`;
-
-      const newPoint = {
-        no: nextNo,
-        rpic: rpic,
-        provinsi: prov || 'Jawa Tengah',
-        kode_kk: kodeKk || '',
-        kabupaten: kabupaten,
-        kode_kec: kodeKec || '',
-        kecamatan: kecamatan,
-        kode_lahan: kodeLahan,
-        nama_mitra: namaMitra,
-        lat: lat,
-        lon: lon,
-        maps: mapsUrl,
-        gambaran_area: areaInfo ? areaInfo.thumb : '',
-        gambaran_area_hd: areaInfo ? areaInfo.hd : '',
-        gambaran_area_view: areaInfo ? areaInfo.view : '',
-        gambaran_area_file: areaInfo ? areaInfo.file : '',
-        status: 'Valid'
-      };
-
-      const extras = JSON.parse(localStorage.getItem(LS_EXTRA_POINTS_KEY) || '[]');
-      extras.push(newPoint);
-      localStorage.setItem(LS_EXTRA_POINTS_KEY, JSON.stringify(extras));
-
-      const webhookUrl = isScriptUrlValid(INTERNAL_SCRIPT_URL) ? INTERNAL_SCRIPT_URL.trim() : '';
-      btn.disabled = true;
-      btn.textContent = 'Menyimpan...';
-
       try {
+        const rpic = document.getElementById('inRpic').value.trim() || 'Ammil Nur';
+        const kabupaten = document.getElementById('inKabupaten').value.trim();
+        const kecamatan = document.getElementById('inKecamatan').value.trim();
+        const namaMitra = document.getElementById('inNamaMitra').value.trim();
+        const field = document.getElementById('inField').value.trim();
+        const kodeLahan = document.getElementById('inKodeLahan').value.trim();
+        const lat = parseFloat(document.getElementById('inLat').value);
+        const lon = parseFloat(document.getElementById('inLon').value);
+
+        if (isNaN(lat) || isNaN(lon)) {
+          alert('Koordinat Latitude dan Longitude wajib diisi dengan angka yang valid.');
+          return;
+        }
+
+        const rawAreaInput = (document.getElementById('inGambaranArea')?.value || '').trim();
+        const areaInfo = resolveAreaImageInfo(kodeLahan, rawAreaInput);
+
+        let prov = document.getElementById('inProvinsi').value.trim();
+        let kodeKk = document.getElementById('inKodeKk').value.trim();
+        let kodeKec = document.getElementById('inKodeKec').value.trim();
+
+        if (!kodeKec && typeof GEOJSON_KEC !== 'undefined') {
+          const matchFeat = GEOJSON_KEC.features.find(f =>
+            f.properties.kab_kota.toLowerCase() === kabupaten.toLowerCase() &&
+            f.properties.kecamatan.toLowerCase() === kecamatan.toLowerCase()
+          ) || GEOJSON_KEC.features.find(f => pointInGeom([lon, lat], f.geometry));
+          if (matchFeat) {
+            prov = prov || matchFeat.properties.provinsi;
+            kodeKk = matchFeat.properties.kode_kk;
+            kodeKec = matchFeat.properties.kode_kec;
+          }
+        }
+
+        const nextNo = POINTS_DATA.length + 1;
+        const mapsUrl = `https://www.google.com/maps?q=${lat.toFixed(6)},${lon.toFixed(6)}`;
+        const titikKoordinat = `${lat.toFixed(6)}, ${lon.toFixed(6)}`;
+
+        const newPoint = {
+          no: nextNo,
+          rpic: rpic,
+          provinsi: prov || 'Jawa Tengah',
+          kode_kk: kodeKk || '',
+          kabupaten: kabupaten,
+          kode_kec: kodeKec || '',
+          kecamatan: kecamatan,
+          kode_lahan: kodeLahan,
+          nama_mitra: namaMitra,
+          lat: lat,
+          lon: lon,
+          maps: mapsUrl,
+          gambaran_area: areaInfo ? areaInfo.thumb : '',
+          gambaran_area_hd: areaInfo ? areaInfo.hd : '',
+          gambaran_area_view: areaInfo ? areaInfo.view : '',
+          gambaran_area_file: areaInfo ? areaInfo.file : '',
+          status: 'Valid'
+        };
+
+        const extras = JSON.parse(localStorage.getItem(LS_EXTRA_POINTS_KEY) || '[]')
+          .filter(p => String(p.kode_lahan || '').toLowerCase() !== kodeLahan.toLowerCase());
+        extras.push(newPoint);
+        localStorage.setItem(LS_EXTRA_POINTS_KEY, JSON.stringify(extras));
+
+        const webhookUrl = isScriptUrlValid(INTERNAL_SCRIPT_URL) ? INTERNAL_SCRIPT_URL.trim() : '';
+        btn.disabled = true;
+        btn.textContent = 'Menyimpan...';
+
         if (webhookUrl) {
           await fetch(webhookUrl, {
             method: 'POST',
@@ -4449,7 +4507,13 @@ transform-origin: bottom right; /* sesuaikan dengan sudut posisi legenda di peta
           fb.textContent = 'Tersimpan lokal (isi URL Sheet untuk sync)';
         }
 
-        POINTS_DATA.push(newPoint);
+        const existingIdx = POINTS_DATA.findIndex(p => String(p.kode_lahan || '').toLowerCase() === kodeLahan.toLowerCase());
+        if (existingIdx !== -1) {
+          newPoint.no = POINTS_DATA[existingIdx].no;
+          POINTS_DATA[existingIdx] = newPoint;
+        } else {
+          POINTS_DATA.push(newPoint);
+        }
         sinkronkanPoligonDanUI(false);
 
         setTimeout(() => {
@@ -4458,9 +4522,9 @@ transform-origin: bottom right; /* sesuaikan dengan sudut posisi legenda di peta
           document.getElementById('inRpic').value = 'Ammil Nur';
           focusPointByNo(newPoint.no);
           if (webhookUrl) tarikDataSpreadsheet(true);
-        }, 700);
+        }, 1400);
       } catch (err) {
-        alert('Gagal mengirim ke Spreadsheet: ' + err.message);
+        alert('Gagal menyimpan lahan mitra: ' + err.message);
       } finally {
         btn.disabled = false;
         btn.textContent = 'Simpan ke Sheet & Peta';
@@ -4530,6 +4594,7 @@ transform-origin: bottom right; /* sesuaikan dengan sudut posisi legenda di peta
 
         if (json.data.length > 0) {
           POINTS_DATA.length = 0;
+          const syncedCodes = new Set();
           json.data.forEach((row, idx) => {
             const lat = parseFloat(row.lat);
             const lon = parseFloat(row.lon);
@@ -4556,7 +4621,22 @@ transform-origin: bottom right; /* sesuaikan dengan sudut posisi legenda di peta
               gambaran_area_file: areaInfo ? areaInfo.file : '',
               status: row.status || 'Valid'
             });
+            if (kLahan) syncedCodes.add(String(kLahan).toLowerCase());
           });
+
+          try {
+            const extras = JSON.parse(localStorage.getItem(LS_EXTRA_POINTS_KEY) || '[]');
+            const stillPending = [];
+            extras.forEach(pt => {
+              const codeKey = String(pt.kode_lahan || '').toLowerCase();
+              if (codeKey && !syncedCodes.has(codeKey)) {
+                pt.no = POINTS_DATA.length + 1;
+                POINTS_DATA.push(pt);
+                stillPending.push(pt);
+              }
+            });
+            localStorage.setItem(LS_EXTRA_POINTS_KEY, JSON.stringify(stillPending));
+          } catch {}
         }
 
         sinkronkanPoligonDanUI(false);
